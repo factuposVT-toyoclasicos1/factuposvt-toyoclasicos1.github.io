@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <meta name="referrer" content="no-referrer" />
   <meta name="fpv-rpc" content="https://script.google.com/macros/s/AKfycbzLteWLSyqP0PAbavSgZ96Jr4-yOc1rrNpOrHo7mUZ9MgkH-1RcliNIF9-Ze5mWpnN5/exec" />
-  <meta name="fpv-version" content="fbad622" />
+  <meta name="fpv-version" content="8d8596d" />
   <script>
 /* Arranque de la página estática (Fase 3, GitHub Pages: un sitio <organización>.github.io por empresa).
  * tools/construir-web.js lo inserta en dos páginas, junto con <meta name="fpv-rpc"> (la URL /exec del proyecto
@@ -8291,6 +8291,10 @@ function toast(msg, bad){
   }
   function _selectAll(t){
     try{
+      // Solo un campo que YA tiene el foco: select() y setSelectionRange() lo enfocan por su cuenta. Desde los avisos
+      // de touchstart/pointerdown lo enfocaban por código a mitad del toque: sin teclado en el iPhone y, en el
+      // buscador del celular, el modo búsqueda lo movía bajo el dedo antes de soltarlo (había que tocarlo dos veces).
+      if(document.activeElement !== t) return;
       var v = String(t.value || '');
       if(typeof t.select === 'function') t.select();
       if(typeof t.setSelectionRange === 'function') t.setSelectionRange(0, v.length);
