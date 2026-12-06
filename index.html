@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <meta name="referrer" content="no-referrer" />
   <meta name="fpv-rpc" content="https://script.google.com/macros/s/AKfycbzLteWLSyqP0PAbavSgZ96Jr4-yOc1rrNpOrHo7mUZ9MgkH-1RcliNIF9-Ze5mWpnN5/exec" />
-  <meta name="fpv-version" content="868ee12" />
+  <meta name="fpv-version" content="fbad622" />
   <script>
 /* Arranque de la página estática (Fase 3, GitHub Pages: un sitio <organización>.github.io por empresa).
  * tools/construir-web.js lo inserta en dos páginas, junto con <meta name="fpv-rpc"> (la URL /exec del proyecto
@@ -2561,6 +2561,70 @@ body.view-public .range-filters {
   100% { transform: scale(1.08); box-shadow: 0 0 0 25px rgba(16, 185, 129, 0.08); }
 }
 
+/* =========================================================
+   ⌨️ TECLADO ABC/123 (contraseña y buscador)
+   El campo abre el teclado numérico; el botón pasa a letras y vuelve (lo controla prepararTeclado()).
+   Gris translúcido: sirve igual sobre los temas claros y los oscuros.
+   ========================================================= */
+.teclado-btn {
+  position: absolute; top: 50%; right: 9px; transform: translateY(-50%); z-index: 3;
+  min-width: 52px; height: 36px; padding: 0 10px; margin: 0; border-radius: 10px; cursor: pointer;
+  border: 1px solid rgba(127, 127, 127, .34); background: rgba(127, 127, 127, .15);
+  color: var(--fx-card-ink, var(--t-ink, var(--ink, #0F172A)));
+  font: 800 12.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: .08em;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+.teclado-btn::after { content: ""; position: absolute; inset: -7px -5px; } /* área de toque más grande */
+.teclado-btn:active { transform: translateY(-50%) scale(.94); }
+@media (hover: none), (pointer: coarse) {
+  .l-input.con-teclado { padding-right: 72px; }
+  :is(#login, .fx-fantasma) .l-input.con-teclado { padding-right: 72px; }
+}
+@media (hover: hover) and (pointer: fine) { .l-input-wrap .teclado-btn { display: none; } } /* computador: teclado físico */
+
+/* =========================================================
+   🔎 MODO BÚSQUEDA (celular, vista del vendedor)
+   Al tocar el buscador, la cabecera queda reducida a una barra con el buscador pegado arriba (volver · campo ·
+   ABC/123) y se ocultan carrito, filtros, pestañas y navegación: los resultados usan todo el alto que deja el
+   teclado. Se acomoda con las MISMAS variables CSS de la cabecera, el carrito y los filtros (--h-mob, --h-cart,
+   --fx-filtros-h, --v2-nav-h): todo cambia en el mismo cuadro, sin medir alturas con JavaScript.
+   La clase html.modo-busqueda la pone el script del buscador; la búsqueda en sí no cambia.
+   ========================================================= */
+.busq-volver, .search .busq-teclado { display: none; }
+@media (max-width: 768px) {
+  html.modo-busqueda { --h-mob: 60px; --h-cart: 0px; }
+  html[data-ui="v2"].modo-busqueda { --fx-filtros-h: 0px; --v2-nav-h: 0px; }
+  html.modo-busqueda body { padding-top: calc(var(--h-mob) + var(--sat) + 10px) !important; }
+  html.modo-busqueda header, html.busq-cambio header, html.busq-cambio #q { transition: none !important; }
+  html.modo-busqueda .hdr-row > :not(.search), html.modo-busqueda #btnLogout, html.modo-busqueda #cartbar,
+  html.modo-busqueda .v2-filtros, html.modo-busqueda .v2-nav, html.modo-busqueda .edge-tab,
+  html.modo-busqueda #rangeFilters { display: none !important; }
+
+  html.modo-busqueda .busq-volver {
+    display: inline-flex; align-items: center; justify-content: center; position: absolute; left: 6px; bottom: 8px; z-index: 6;
+    width: 44px; height: 44px; padding: 0; margin: 0; border: 0; border-radius: 12px; background: transparent; cursor: pointer;
+    color: var(--t-head-ink, var(--ink, #0F172A)); touch-action: manipulation;
+  }
+  html.modo-busqueda .busq-volver:active { background: rgba(127, 127, 127, .2); }
+  html.modo-busqueda .search .busq-teclado {
+    display: inline-block; top: auto; bottom: 8px; right: 8px; transform: none;
+    min-width: 56px; height: 44px; border-radius: 12px; color: var(--t-head-ink, var(--ink, #0F172A));
+  }
+  html.modo-busqueda .search .busq-teclado:active { transform: scale(.94); }
+
+  /* Campo: entre "volver" (54 px) y ABC/123 (72 px); a la derecha, espacio para el contador (y la × en v2) */
+  html.modo-busqueda #q {
+    position: absolute !important; top: auto !important; bottom: 8px !important; left: 54px !important; right: auto !important;
+    width: calc(100% - 126px) !important; height: 44px !important; margin: 0 !important; transform: none !important;
+    padding: 0 56px 0 14px !important; text-align: left !important; background-image: none !important; z-index: 5;
+  }
+  html[data-ui="v2"].modo-busqueda #q { padding-right: 92px !important; }
+  html.modo-busqueda #q:placeholder-shown { padding-right: 14px !important; }
+  html.modo-busqueda #searchCounter { top: auto !important; bottom: 20px !important; left: auto !important; right: 82px !important; transform: none !important; }
+  html[data-ui="v2"].modo-busqueda #searchCounter { right: 116px !important; }
+  html.modo-busqueda .v2-limpiar { top: auto !important; bottom: 14px !important; left: auto !important; right: 78px !important; z-index: 7 !important; } /* encima del campo (antes quedaba tapada) */
+}
+
 </style>
 
 
@@ -4058,7 +4122,7 @@ html[data-ui="v2"] .brand .title h1, html[data-ui="v2"] .companyline {
   window.__filtroV2 = function(list, q){
     // Lista nueva del servidor → refrescar contadores de filtros (fuera del pintado de la cuadrícula).
     if(document.querySelector('.v2-filtros') && conteoRef !== ((S() && S().items) || null)) setTimeout(pintarFiltros, 0);
-    if(!filtro) return list;
+    if(!filtro || d.classList.contains('modo-busqueda')) return list; // en el modo búsqueda los filtros están ocultos: no se aplican
     var base = list;
     if(filtro === 'cedibles' && !String(q || '').trim()) base = (S() && S().items) || list; // la búsqueda vacía oculta las cedibles
     var out = [];
@@ -4162,6 +4226,7 @@ html[data-ui="v2"] .brand .title h1, html[data-ui="v2"] .companyline {
       d.style.setProperty('--v2-top', Math.max(0, Math.round(bottom)) + 'px');
     }catch(_e){}
   }
+  window.__v2Medir = medir; // al salir del modo búsqueda (src/Index.html) la cabecera vuelve a su alto
 
   function pintarFiltros(){
     var fl = document.querySelector('.v2-filtros'); if(!fl) return;
@@ -6830,7 +6895,8 @@ html[data-ui="v2"][data-theme="titanio"] .vendor-abonos-badge { background: line
 html[data-ui="v2"][data-theme="titanio"] .vendor-abonos-badge .val { color: #8CF0C4; }
 html[data-ui="v2"][data-theme="titanio"] .search input { background-color: #15181D; color: #F3F6FB; border: 1px solid #4A525D; border-radius: 12px !important; font-family: var(--ti-f); letter-spacing: .05em; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .08); }
 html[data-ui="v2"][data-theme="titanio"] .search input::placeholder { color: #7F8893; }
-html[data-ui="v2"][data-theme="titanio"] .search input:focus { border-color: #9BE7FF; box-shadow: 0 0 0 1px #9BE7FF, 0 0 18px -4px rgba(155, 231, 255, .6), inset 0 2px 6px rgba(0, 0, 0, .55); }
+html[data-ui="v2"][data-theme="titanio"] .v2-limpiar { background: rgba(230, 235, 241, .16); color: #F3F6FB; }
+html[data-ui="v2"][data-theme="titanio"] .search input:focus { background-color: #15181D; border-color: #9BE7FF; box-shadow: 0 0 0 1px #9BE7FF, 0 0 18px -4px rgba(155, 231, 255, .6), inset 0 2px 6px rgba(0, 0, 0, .55); }
 html[data-ui="v2"][data-theme="titanio"] :is(.cart-empty, .cart-strip) { background: #15181D; border: 1px dashed #5B6470; border-radius: 12px; color: #9AA4B2; }
 html[data-ui="v2"][data-theme="titanio"] .cart-empty { font-family: var(--ti-f); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; }
 html[data-ui="v2"][data-theme="titanio"] .chip { background: linear-gradient(180deg, #FFFFFF, #D3D8DF); border: 1px solid #8D96A1; color: #1C2026; border-radius: 999px; font-family: var(--ti-f); font-size: 11px; }
@@ -6997,8 +7063,10 @@ html[data-ui="v2"][data-lite="1"][data-theme="titanio"] .fx-cielo { background: 
 
       <div class="search">
         <button id="btnLogout" class="btn danger small search-logout" style="display:none;" title="Cerrar sesión">⎋ Salir</button>
+        <button id="busqVolver" class="busq-volver" type="button" aria-label="Cerrar búsqueda"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
         <input id="q" type="text" inputmode="text" autocapitalize="none" spellcheck="false" placeholder="Buscador" autocomplete="off" />
         <div id="searchCounter" class="search-counter">0</div>
+        <button id="busqTeclado" class="teclado-btn busq-teclado" type="button" aria-label="Usar teclado de letras">ABC</button>
       </div>
   </header>
 
@@ -7036,8 +7104,9 @@ html[data-ui="v2"][data-lite="1"][data-theme="titanio"] .fx-cielo { background: 
           <div class="l-field">
             <label class="l-label">Contraseña</label>
             <div class="l-input-wrap">
-              <input id="loginPass" class="l-input" type="password" inputmode="text" placeholder="••••••••" autocomplete="current-password">
+              <input id="loginPass" class="l-input con-teclado" type="password" inputmode="numeric" placeholder="••••••••" autocomplete="current-password">
               <span class="l-icon">🔒</span>
+              <button id="loginTeclado" class="teclado-btn" type="button" aria-label="Usar teclado de letras">ABC</button>
             </div>
           </div>
 
@@ -9560,6 +9629,7 @@ function exitCobroMode() {
 }
     
 function renderGrid(forceRebuild){
+  if(window.__busqueda) window.__busqueda.revisar(); // 🔎 sin texto ni foco, el modo búsqueda termina
   if(state.cobroMode) { renderCobroGrid(); return; }
   var q = String($q.value || '').trim();
   state.shown = filterByQuery(state.items, q);
@@ -12199,6 +12269,104 @@ var fullMessage = (
       if(!String($q.value || '').trim()){ renderGrid(); return; }
       _qTimer = setTimeout(function(){ _qTimer = null; renderGrid(); }, 120);
     });
+
+    // =========================================================
+    // ⌨️ TECLADO ABC/123: el campo abre el teclado numérico y el botón pasa a letras (y vuelve).
+    // =========================================================
+    function prepararTeclado(inp, btn, inicial){
+      if(!inp || !btn) return function(){};
+      function poner(modo){
+        var num = (modo === 'numeric');
+        inp.setAttribute('inputmode', num ? 'numeric' : 'text');
+        btn.textContent = num ? 'ABC' : '123';
+        btn.setAttribute('aria-label', num ? 'Usar teclado de letras' : 'Usar teclado numérico');
+      }
+      // Sin esto, tocar el botón le quitaría el foco al campo y cerraría el teclado.
+      btn.addEventListener('mousedown', function(ev){ ev.preventDefault(); });
+      btn.addEventListener('click', function(){
+        poner(inp.getAttribute('inputmode') === 'numeric' ? 'text' : 'numeric');
+        // El celular solo cambia de teclado cuando el campo vuelve a recibir el foco.
+        try{
+          if(document.activeElement === inp) inp.blur();
+          inp.focus();
+          var n = String(inp.value || '').length;
+          inp.setSelectionRange(n, n);
+        }catch(_e){}
+      });
+      poner(inicial);
+      return poner;
+    }
+    prepararTeclado($loginPass, el('loginTeclado'), 'numeric');
+
+    // =========================================================
+    // 🔎 MODO BÚSQUEDA (celular, vista del vendedor): al tocar el buscador, la cabecera se reduce a una barra
+    // con el buscador arriba y el resto de barras se ocultan (CSS: html.modo-busqueda); se ven solo los
+    // resultados. Teclado numérico por defecto. "←" borra la búsqueda y vuelve. Solo cambia el aspecto:
+    // la búsqueda (filterByQuery) y las ventas siguen exactamente igual. La vista pública no cambia.
+    // =========================================================
+    (function(){
+      var raiz = document.documentElement;
+      var celular = (window.matchMedia && window.matchMedia('(max-width: 768px)')) || { matches: false };
+      var vendedor = (state.view !== 'public');
+      var activo = false, phAntes = '';
+      var PH = 'Número, nombre o teléfono';
+
+      var ponerTeclado = prepararTeclado($q, el('busqTeclado'), 'text');
+      // Numérico solo para el vendedor en el celular; en tableta y computador el campo queda como siempre.
+      function tecladoInicial(){ ponerTeclado((vendedor && celular.matches) ? 'numeric' : 'text'); }
+      tecladoInicial();
+      if(!vendedor) return;
+
+      // Cambia de modo sin transiciones: la cabecera no debe animar su alto (taparía los resultados un instante).
+      function cambiar(on){
+        raiz.classList.add('busq-cambio');
+        raiz.classList.toggle('modo-busqueda', on);
+        void document.body.offsetHeight;
+        requestAnimationFrame(function(){ raiz.classList.remove('busq-cambio'); });
+      }
+      function entrar(){
+        if(activo || !celular.matches || $hdr.style.display === 'none') return;
+        activo = true;
+        cambiar(true);
+        phAntes = $q.getAttribute('placeholder') || '';
+        if(phAntes === 'Buscador') $q.setAttribute('placeholder', PH);
+        try{ window.scrollTo(0, 0); }catch(_e){}
+        renderGrid(); // mientras se busca, los filtros rápidos (v2) no se aplican: están ocultos
+      }
+      function salir(){
+        if(!activo) return;
+        activo = false;
+        cambiar(false);
+        if($q.getAttribute('placeholder') === PH) $q.setAttribute('placeholder', phAntes || 'Buscador');
+        tecladoInicial();
+        if(typeof window.__v2Medir === 'function') window.__v2Medir(); // v2: recoloca la × y los filtros
+        try{ window.scrollTo(0, 0); }catch(_e){}
+        renderGrid();
+      }
+      // Sin texto y sin el foco en el buscador, la búsqueda terminó (p. ej. se cerró el teclado sin escribir).
+      function revisar(){
+        if(activo && document.activeElement !== $q && !String($q.value || '').trim()) salir();
+      }
+
+      $q.addEventListener('focus', entrar);
+      $q.addEventListener('blur', function(){ setTimeout(revisar, 200); });
+      // Los botones de la barra (volver, ×, ABC/123) no le quitan el foco al campo: el teclado sigue abierto.
+      $q.parentNode.addEventListener('mousedown', function(ev){
+        if(activo && ev.target.closest && ev.target.closest('button')) ev.preventDefault();
+      });
+      el('busqVolver').addEventListener('click', function(){
+        var habia = !!String($q.value || '').trim();
+        $q.value = '';
+        if(document.activeElement === $q) $q.blur();
+        if(habia) $q.dispatchEvent(new Event('input', { bubbles: true })); // contador, × y filtros (v2) al día
+        salir();
+      });
+      var alCambiarPantalla = function(){ if(!celular.matches) salir(); if(!activo) tecladoInicial(); };
+      if(celular.addEventListener) celular.addEventListener('change', alCambiarPantalla);
+      else if(celular.addListener) celular.addListener(alCambiarPantalla);
+
+      window.__busqueda = { activo: function(){ return activo; }, revisar: function(){ if(activo) setTimeout(revisar, 0); } };
+    })();
 
     
 
