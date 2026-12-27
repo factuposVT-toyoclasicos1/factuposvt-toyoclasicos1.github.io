@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <meta name="referrer" content="no-referrer" />
   <meta name="fpv-rpc" content="https://script.google.com/macros/s/AKfycbzLteWLSyqP0PAbavSgZ96Jr4-yOc1rrNpOrHo7mUZ9MgkH-1RcliNIF9-Ze5mWpnN5/exec" />
-  <meta name="fpv-version" content="5eb21df" />
+  <meta name="fpv-version" content="1fed26f" />
   <script>
 /* Arranque de la página estática (Fase 3, GitHub Pages: un sitio <organización>.github.io por empresa).
  * tools/construir-web.js lo inserta en dos páginas, junto con <meta name="fpv-rpc"> (la URL /exec del proyecto
@@ -7619,6 +7619,52 @@ function enlacePublicoDeEsteSitio(url){
       }catch(_e){ return url; }
     }
 
+// 🔒 Configuracion!Y2 = TRUE cierra la página. Quien ya estaba dentro sale con la primera respuesta que lo diga y queda en
+// "Acceso Restringido" sin sesión. La cola de pendientes no se toca: el servidor la rechaza y queda anotada en Operaciones.
+// Para que esa respuesta llegue basta con que use la página: si hace rato que no se habla con el servidor, se le pregunta
+// de fondo. El toque no espera nada, y con la página quieta o en segundo plano no se hace ni una llamada de más.
+var ACCESO_CADA_MS = 20000;     // mientras la usa: como mucho una pregunta cada 20 s
+var ACCESO_AL_VOLVER_MS = 5000; // al volver a ella (desde WhatsApp, pantalla apagada…): casi siempre enseguida
+var ACCESO_CLIENTE_MS = 60000;  // vista del cliente (solo números libres, muchas visitas): como mucho una por minuto
+var _accesoVisto = 0;           // última vez que se envió algo que el servidor revisa (lo anota gs)
+var _fuera = false;
+
+function vigilarAcceso(minimo){
+  if(_fuera || document.hidden || !navigator.onLine || !(state.token || state.view === 'public')) return;
+  if(state.view === 'public') minimo = ACCESO_CLIENTE_MS;
+  if(Date.now() - _accesoVisto < minimo) return;
+  _accesoVisto = Date.now();
+  // Se envía después de atender el toque: la pregunta nunca se le adelanta.
+  setTimeout(function(){
+    gs('api_getAppStatus', { vivo: 1 }, { timeoutMs: 15000, retries: 0 })
+      .then(function(r){ if(r && r.restricted) sacarDeLaPagina(); })
+      .catch(function(){});
+  }, 0);
+}
+
+function instalarVigilancia(){
+  var alUsar = function(){ vigilarAcceso(ACCESO_CADA_MS); };
+  document.addEventListener('pointerdown', alUsar, { capture: true, passive: true });
+  document.addEventListener('keydown', alUsar, { capture: true, passive: true });
+  // Con setTimeout: si el refresco automático ya va a pedir la lista al volver, no se pregunta dos veces.
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden) setTimeout(function(){ vigilarAcceso(ACCESO_AL_VOLVER_MS); }, 0);
+  });
+}
+instalarVigilancia();
+
+function sacarDeLaPagina(){
+  // Sin sesión abierta no hay a quién sacar: al abrir la página lo resuelve init().
+  if(_fuera || !(state.token || state.view === 'public')) return;
+  try{ hideLoading(); }catch(_e){}
+  showRestricted('Página en estado restringido');
+  try{ _avisoVisto = null; closeModal(); }catch(_e){} // un aviso abierto no cuenta como leído
+  try{ _cambioPantalla(); }catch(_e){} // toques seguros: el toque en curso no cae sobre la pantalla nueva
+  // Recargar la deja limpia (sin barras, listas ni ventanas de la sesión). Dentro de Apps Script no se puede recargar, y en
+  // la vista del cliente no hace falta (no tiene sesión) y podría repetirse la recarga.
+  if(state.view !== 'public' && usaTransporteWeb()) setTimeout(function(){ location.reload(); }, 300);
+}
+
 function gs(method, payload, opts){
       opts = opts || {};
       var timeoutMs = typeof opts.timeoutMs === 'number' ? opts.timeoutMs : 25000;
@@ -7650,6 +7696,8 @@ function gs(method, payload, opts){
         var settled = false;
         var attempt = function(n){
           if(settled) return;
+          // El servidor revisa el cierre (Y2) en todo menos en estas dos: lo demás cuenta como «ya se preguntó».
+          if(method !== 'ping' && method !== 'api_inicio') _accesoVisto = Date.now();
           var finished = false;
           var t = setTimeout(function(){
             if(finished || settled) return;
@@ -7666,6 +7714,7 @@ function gs(method, payload, opts){
             finished = true;
             clearTimeout(t);
             try{ OpAcks.observar(method, payload, res); }catch(_eAk){}
+            try{ if(res && res.ok === false && /p[aá]gina restringida/i.test(String(res.error || ''))) sacarDeLaPagina(); }catch(_eR){}
             if(settled) return;
             settled = true;
             resolve(res);
@@ -8937,6 +8986,10 @@ function render45Modal(nums){
 
 
     function showRestricted(msg){
+      // Cierra la sesión: al reabrirse la página habrá que entrar de nuevo.
+      _fuera = true;
+      state.token = '';
+      try{ clearAuthFromLS(); }catch(_){}
       // Oculta UI normal
       try{
         $hdr.style.display = 'none';
@@ -12983,6 +13036,7 @@ var fullMessage = (
         syncFixedHeights();
         return;
       }
+      if(_fuera) return; // la sacaron mientras se restauraba la sesión: no mostrar la pantalla de ingreso encima
 
       $login.style.display = 'flex';
       $hdr.style.display = 'none';
@@ -13350,8 +13404,8 @@ if($btnCancelBD){
     }
     async function _radarTick() {
       {
-        // No actualiza si: no es vendedor, pantalla apagada, o está en modos especiales
-        if (state.view !== 'vendor' || state.bdMode || state.cobroMode || document.hidden) return;
+        // No actualiza si: no es vendedor, no hay sesión, pantalla apagada, o está en modos especiales
+        if (state.view !== 'vendor' || !state.token || state.bdMode || state.cobroMode || document.hidden) return;
         
         // No actualiza si: hay una ventana/modal abierto o está digitando en el buscador
         if ($ov.classList.contains('show')) return;
