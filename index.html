@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <meta name="referrer" content="no-referrer" />
   <meta name="fpv-rpc" content="https://script.google.com/macros/s/AKfycbzLteWLSyqP0PAbavSgZ96Jr4-yOc1rrNpOrHo7mUZ9MgkH-1RcliNIF9-Ze5mWpnN5/exec" />
-  <meta name="fpv-version" content="7710733" />
+  <meta name="fpv-version" content="642284e" />
   <script>
 /* Arranque de la página estática (Fase 3, GitHub Pages: un sitio <organización>.github.io por empresa).
  * tools/construir-web.js lo inserta en dos páginas, junto con <meta name="fpv-rpc"> (la URL /exec del proyecto
@@ -7348,6 +7348,7 @@ html[data-ui="v2"][data-lite="1"][data-theme="titanio"] .fx-cielo { background: 
         canDelete: (APP && APP.canDelete) ? String(APP.canDelete) : ''
       },
       totalOwned: 0, // ✅ NUEVO (Contador real)
+      recaudoAjuste: 0, // recaudado según Registro_Pagos − abonos de sus boletas de hoy (ver recaudoAjuste)
       items: [],
       shown: [],
       selected: new Set(),
@@ -9380,7 +9381,10 @@ function clearAuthFromLS(){
         if(state.view !== 'vendor'){
           $abBadge.style.display = 'none';
         } else {
-          var txtAb = (total ? formatMilesDotsFromDigits(String(Math.round(abonosSum))) : '-');
+          // Total recaudado del vendedor (Registro_Pagos_De_Venta), con lo registrado en este celular desde la última lista.
+          var sinDato = state.recaudoAjuste === null;
+          var recaudado = Math.max(0, Math.round(abonosSum + (Number(state.recaudoAjuste) || 0)));
+          var txtAb = (!sinDato && (total || recaudado) ? formatMilesDotsFromDigits(String(recaudado)) : '-');
           $abBadge.textContent = '$ ' + txtAb;
           $abBadge.style.display = 'inline-flex';
         }
@@ -11606,6 +11610,18 @@ async function onTileClick(btn){
      return out;
    }
 
+   // Lo que el vendedor recaudó no siempre está en sus boletas de hoy (una liberada o pasada a otro conserva el pago de quien
+   // lo registró). Se guarda la diferencia con la lista recién llegada: así cada abono registrado aquí se sigue sumando al instante.
+   // recaudado null (Google no dejó leer): sigue el total que ya se mostraba o, si no había, «-»; nunca una cifra equivocada.
+   // Sin el campo (servidor anterior): la suma de sus boletas, como antes.
+   function recaudoAjuste(res, items){
+     var suma = function(l){ var s = 0; for(var i = 0; i < l.length; i++) if(l[i].isOwner) s += Number(l[i].abonoTotal) || 0; return s; };
+     if(!res || res.recaudado === undefined) return 0;
+     if(typeof res.recaudado === 'number') return res.recaudado - suma(items);
+     var hay = Array.isArray(state.items) && state.items.length > 0 && state.recaudoAjuste !== null;
+     return hay ? suma(state.items) + state.recaudoAjuste - suma(items) : null;
+   }
+
    var ListaSync = {
      etag: '', onlyFree: null, herm: null, hh: '',
      _loadHerm: function(){
@@ -11634,7 +11650,9 @@ async function onTileClick(btn){
        }
        this.etag = res.etag || ''; this.onlyFree = !!onlyFree;
        if(res.notModified) return { res: res, items: null };
-       return { res: res, items: expandListV2(res, this.herm) };
+       var lista = expandListV2(res, this.herm);
+       state.recaudoAjuste = recaudoAjuste(res, lista);
+       return { res: res, items: lista };
      }
    };
 
@@ -12943,6 +12961,7 @@ var fullMessage = (
       clearAuthFromLS();
       state.token = '';
       state.items = [];
+      state.recaudoAjuste = 0;
       try{ ListaSync.reset(); }catch(_e){}
       state.selected.clear();
       renderCart();
